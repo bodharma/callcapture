@@ -232,5 +232,6 @@ the same flow: spec → plan → TDD implementation.
 
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - Small, focused files; immutable data where practical.
+- For repeated local updates, select a stable signing certificate by placing its 40-character SHA-1 fingerprint in the ignored `macos-app/.signing-identity` file. `SIGN_IDENTITY` explicitly overrides it. See [Keychain access during updates](product/keychain-access-fix.md); do not change Keychain access lists or copy secrets into configuration files.
 - Never commit secrets — API keys go in the macOS Keychain. Recordings and the
   session DB are git-ignored.

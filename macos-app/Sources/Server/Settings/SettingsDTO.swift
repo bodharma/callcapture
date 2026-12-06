@@ -85,6 +85,7 @@ struct SettingsDTO: Encodable, Equatable, Sendable {
     let vault: Vault
     let costs: Costs
     let secrets: Secrets
+    let credentialsLocked: Bool
     let offlineReasons: OfflineReasons
 }
 
@@ -127,6 +128,7 @@ extension SettingsDTO {
             assemblyai: Secret(set: settings.hasSecret(.assemblyai)),
             deepgram: Secret(set: settings.hasSecret(.deepgram)),
             remote: Secret(set: settings.hasSecret(.remote)))
+        credentialsLocked = settings.credentialsLocked
         offlineReasons = OfflineReasons(
             refreshCatalog: NetworkPolicy.catalogRefreshOfflineReason,
             testKey: NetworkPolicy.keyTestOfflineReason,

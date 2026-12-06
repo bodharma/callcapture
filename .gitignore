@@ -61,3 +61,5 @@ web/.vitest/
 web/test-results/
 web/playwright-report/
 .playwright-mcp/
+# Local certificate selection; never commit personal signing identities.
+macos-app/.signing-identity

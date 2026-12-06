@@ -40,6 +40,9 @@ func addSettingsRoutes(to router: Router<BasicRequestContext>, backend: any AppB
 }
 
 private func addSecretRoutes(to router: Router<BasicRequestContext>, backend: any AppBackend) {
+    router.post("api/settings/secrets/unlock") { _, _ in
+        await apiResult { await changed(backend, APIResponse.json(try await backend.unlockCredentials())) }
+    }
     router.put("api/settings/secrets/:key") { request, context in
         guard let key = secretKey(context) else { return APIResponse.notFound() }
         let body: SecretBody

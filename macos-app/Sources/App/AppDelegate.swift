@@ -32,6 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppModel.shared?.teardownForExit()
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { AppModel.shared?.showArchiveWindow(path: "/live") }
+        return true
+    }
+
     // MARK: - Single Instance
 
     /// Terminates this process if another instance with the same bundle

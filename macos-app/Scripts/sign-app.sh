@@ -40,6 +40,13 @@ fi
 
 # Identity: ad-hoc by default; pass a Developer ID for distribution, e.g.
 #   SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" Scripts/sign-app.sh <app>
+if [[ -z "${SIGN_IDENTITY:-}" && -f "$APP_DIR/.signing-identity" ]]; then
+    IFS= read -r SIGN_IDENTITY < "$APP_DIR/.signing-identity" || true
+    if [[ ! "$SIGN_IDENTITY" =~ ^[[:xdigit:]]{40}$ ]]; then
+        echo "error: .signing-identity must contain a certificate SHA-1 fingerprint" >&2
+        exit 1
+    fi
+fi
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
 # A secure (RFC 3161) timestamp requires a real signing identity; Apple's

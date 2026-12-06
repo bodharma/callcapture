@@ -12,6 +12,8 @@ import os
 /// have default implementations below that work from the `Session` record
 /// alone, so every backend, including the test fake, runs the same code.
 protocol AppBackend: SettingsBackend {
+    func assistantSnapshot() async throws -> AssistantSnapshot
+    func assistantCommand(_ command: AssistantCommand) async throws -> AssistantSnapshot
     /// Every session, newest first.
     func sessions() async -> [Session]
     func session(id: String) async -> Session?

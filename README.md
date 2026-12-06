@@ -88,6 +88,20 @@ miss?" and "Back to live" sit beside the transcript; the map is saved beside the
 explicit provider/model and are off otherwise. Auto/mixed-language speech is
 experimental. Live failure never stops the recording. See [docs/FEATURES.md](docs/FEATURES.md).
 
+### Local AI Assistant (development)
+
+The live page now includes an explicitly started AI Assistant: Copilot suggestions,
+manual speech, approval-based assisted speech and an explicitly enabled autonomous sandbox.
+VoiceStudio provides local speech, an OpenAI-compatible local server provides the
+conversation model, and a separately installed BlackHole device can carry the
+synthetic microphone output. Recording keeps its own lifecycle. The application
+never changes system audio defaults or activates the assistant when recording starts.
+
+This is a development implementation with synthetic regression coverage. Live
+model quality, physical routing, call-platform compatibility and end-to-end latency
+are not yet verified. Read the [setup and validation guide](docs/product/local-assistant-guide.md)
+and [architecture findings](docs/product/local-conversation-engine.md) before a test.
+
 ## Quick start (from source)
 
 ```bash

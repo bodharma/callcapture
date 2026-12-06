@@ -15,8 +15,18 @@ struct ContentView: View {
     private static let recentCount = 3
 
     var body: some View {
-        MenuPopover(state: state, choices: choices, actions: actions)
-            .onAppear { appModel.refreshAudioDevices() }
+        VStack(spacing: 0) {
+            MenuPopover(state: state, choices: choices, actions: actions)
+            HStack {
+                Button("AI Assistant") { appModel.showLivePanel() }
+                Spacer()
+                Button("Emergency stop AI", role: .destructive) { appModel.assistant.stop() }
+            }
+            .buttonStyle(.borderless)
+            .font(.caption)
+            .padding(10)
+        }
+        .onAppear { appModel.refreshAudioDevices() }
     }
 
     // MARK: State

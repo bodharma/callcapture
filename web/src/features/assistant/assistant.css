@@ -1,0 +1,28 @@
+.asst {
+  max-width: 1180px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.asst--compact { margin: 8px 16px 0; padding: 6px 10px; }
+.asst-head, .asst-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.asst-expand { padding: 0; border: 0; background: none; font: 700 20px var(--display); cursor: pointer; }
+.asst-head .btn--danger { margin-left: auto; }
+.asst-state, .asst-metrics { font: 12px var(--mono); color: var(--ash); }
+.asst-state { text-transform: capitalize; }
+.asst-settings { min-width: 0; border: 0; margin: 0; padding: 0; }
+.asst-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px,100%), 1fr)); gap: 10px 14px; }
+.asst-grid label, .asst-reply > label:not(.asst-check) { display: grid; gap: 4px; font-size: 13px; color: var(--fg-soft); }
+.asst textarea { resize: vertical; height: auto; padding: 7px 10px; }
+.asst-grid, .asst-actions, .asst-group, .asst-reply, .asst .notice { margin: 10px 0 0; }
+.asst-group { padding-top: 8px; border-top: 1px solid var(--line); }
+.asst-group summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.asst-check { display: flex; align-items: baseline; gap: 6px; margin-top: 8px; font-size: 13px; }
+.asst-reply > button { margin-top: 6px; }
+.asst-metrics { display: grid; gap: 6px; }
+.asst-metrics div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.asst-metrics dd { margin: 0; color: var(--fg-soft); }
+.asst-transcript { max-height: 14rem; overflow: auto; padding-left: 1.5rem; font-size: 13px; }
+.asst-transcript li { padding: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }

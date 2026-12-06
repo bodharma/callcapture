@@ -8,6 +8,31 @@ import Testing
 
 @Suite("Settings API")
 struct SettingsAPITests {
+    @Test("active recording refuses interactive unlock before any credential access")
+    func recordingBlocksCredentialUnlock() async throws {
+        let api = SignedInAPI()
+        api.backend.setActivity(state: .recording)
+        try await api.run { client in
+            let response = try await api.request(client, "/api/settings/secrets/unlock", method: .post)
+            #expect(response.status == .conflict)
+            #expect(api.backend.settings.credentialUnlocks == 0)
+        }
+    }
+
+    @Test("credential unlock is an explicit authenticated action with no secret values in its response")
+    func explicitCredentialUnlock() async throws {
+        let api = SignedInAPI()
+        #expect(api.backend.settings.credentialUnlocks == 0)
+        try await api.run { client in
+            let response = try await api.request(client, "/api/settings/secrets/unlock", method: .post)
+            #expect(response.status == .ok)
+            #expect(api.backend.settings.credentialUnlocks == 1)
+            let body = try jsonObject(response)
+            #expect(body["credentialsLocked"] as? Bool == false)
+            #expect(jsonValue(body, "secrets.openrouter") as? [String: Bool] == ["set": false])
+        }
+    }
+
     @Test("GET groups every editable setting by pane, with typed values")
     func snapshotShape() async throws {
         let api = SignedInAPI()

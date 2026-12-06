@@ -26,6 +26,28 @@ function settingsApi(routes: Record<string, RouteValue> = {}, settings: Settings
 }
 
 describe("Settings", () => {
+  it("unlocks saved keys only after an explicit click", async () => {
+    const s = settingsFixture(); s.credentialsLocked = true;
+    const unlocked = { ...s, credentialsLocked: false };
+    const fetchFn = settingsApi({ "POST /api/settings/secrets/unlock": unlocked }, s);
+    renderAt("/settings/general");
+    const button = await screen.findByRole("button", { name: "Unlock saved keys" });
+    expect(calls(fetchFn)).not.toContain("POST /api/settings/secrets/unlock");
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Unlock saved keys" })).toBeNull());
+    expect(calls(fetchFn).filter((c) => c === "POST /api/settings/secrets/unlock")).toHaveLength(1);
+  });
+
+  it("shows an unlock failure without automatically prompting again", async () => {
+    const s = settingsFixture(); s.credentialsLocked = true;
+    const fetchFn = settingsApi({ "POST /api/settings/secrets/unlock": { status: 503, body: { message: "Keychain is unavailable." } } }, s);
+    renderAt("/settings/general");
+    fireEvent.click(await screen.findByRole("button", { name: "Unlock saved keys" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Unlock saved keys" }).disabled).toBe(false));
+    expect(calls(fetchFn).filter((c) => c === "POST /api/settings/secrets/unlock")).toHaveLength(1);
+  });
+
   it("opens on General and is reachable from the Sessions top bar", async () => {
     mockApi({ "/api/system": online, "/api/sessions": [], "/api/settings": settingsFixture() });
     const { router } = renderAt("/sessions");

@@ -4,6 +4,7 @@ import { errorText } from "../../api/client";
 import { isSnapshot, type LiveResponse } from "../../api/liveTypes";
 import { ConnectionStatus, TopBar } from "../../components/TopBar";
 import { RecordControl } from "../../components/RecordControl";
+import { AssistantPanel } from "../assistant/AssistantPanel";
 import { useSystem } from "../sessions/api";
 import "../sessions/sessions.css";
 import { currentTarget, useLive } from "./api";
@@ -67,6 +68,7 @@ export function LivePage() {
         <div className="compact-status">
           <ConnectionStatus />
         </div>
+        <AssistantPanel compact />
         <LiveContent query={live} compact online={online} />
       </div>
     );
@@ -75,6 +77,7 @@ export function LivePage() {
     <div className="archive">
       <TopBar />
       <main className="live-main">
+        <AssistantPanel />
         <LiveContent query={live} compact={false} online={online} />
       </main>
     </div>

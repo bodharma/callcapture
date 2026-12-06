@@ -1,10 +1,81 @@
 import Foundation
 import GRDB
+import Security
 import Testing
 @testable import CallCapture
 
 @Suite("Settings credential isolation")
 struct CredentialStoreTests {
+    @Test("legacy interaction-required results expose unlock instead of losing saved status")
+    func legacyInteractionRequiredStaysLocked() {
+        #expect(KeychainHelper.requiresUnlock(errSecInteractionRequired))
+        #expect(KeychainHelper.requiresUnlock(errSecInteractionNotAllowed))
+        #expect(!KeychainHelper.requiresUnlock(errSecItemNotFound))
+    }
+
+    @Test("cancelling unlock stops the remaining prompts and restores normal setters")
+    func cancelStopsUnlockBatch() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = try AppDatabase(path: directory.appendingPathComponent("settings.db").path)
+        let store = InMemoryCredentialStore(syntheticSecrets)
+        store.deniesReads = true; store.cancelUnlockAccount = "remote_api_key"
+        let settings = SettingsManager(database: database, credentialStore: store)
+        #expect(throws: CancellationError.self) { try settings.unlockCredentials() }
+        #expect(store.unlocks == 1 && store.writes.isEmpty)
+        #expect(store.values == syntheticSecrets)
+        settings.remoteApiKey = "synthetic-edited-key"
+        #expect(store.writes.count == 1)
+    }
+    @Test("interactive unlock cannot block controls during owned work")
+    func unlockRequiresIdleControls() {
+        #expect(CredentialUnlockPolicy.problem(activity: .init(), assistantActive: false) == nil)
+        #expect(CredentialUnlockPolicy.problem(activity: .init(state: .recording), assistantActive: false) != nil)
+        #expect(CredentialUnlockPolicy.problem(activity: .init(state: .transcribing), assistantActive: false) != nil)
+        #expect(CredentialUnlockPolicy.problem(activity: .init(playbackBlocked: true), assistantActive: false) != nil)
+        #expect(CredentialUnlockPolicy.problem(activity: .init(), assistantActive: true) != nil)
+    }
+    @Test("silent Keychain reads restore the previous process interaction policy")
+    func interactionPolicyIsRestored() {
+        var states: [Bool] = []
+        let result = KeychainHelper.withInteractionPolicy(allow: false,
+            get: { $0.pointee = true; return errSecSuccess },
+            set: { states.append($0); return errSecSuccess },
+            operation: { 42 })
+        #expect(result == 42)
+        #expect(states == [false, true])
+        var read = false
+        let denied: Int? = KeychainHelper.withInteractionPolicy(allow: false,
+            get: { $0.pointee = true; return errSecSuccess },
+            set: { _ in errSecAuthFailed }, operation: { read = true; return 1 })
+        #expect(denied == nil && !read)
+        var restoreCalls = 0
+        let unrestored: Int? = KeychainHelper.withInteractionPolicy(allow: false,
+            get: { $0.pointee = true; return errSecSuccess },
+            set: { _ in restoreCalls += 1; return restoreCalls == 1 ? errSecSuccess : errSecAuthFailed },
+            operation: { 42 })
+        #expect(unrestored == nil && restoreCalls == 2)
+    }
+
+    @Test("locked credentials remain saved and unlock only through the explicit action")
+    func explicitUnlockDoesNotRewriteSecrets() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = try AppDatabase(path: directory.appendingPathComponent("settings.db").path)
+        let store = InMemoryCredentialStore(syntheticSecrets)
+        store.deniesReads = true
+        let settings = SettingsManager(database: database, credentialStore: store)
+        #expect(settings.credentialsLocked)
+        #expect(settings.hasSecret(.openrouter))
+        #expect(store.unlocks == 0 && store.writes.isEmpty)
+        try settings.unlockCredentials()
+        #expect(!settings.credentialsLocked)
+        #expect(settings.openRouterApiKey == syntheticSecrets["openrouter_api_key"])
+        #expect(store.unlocks == 5 && store.writes.isEmpty)
+        #expect(store.values == syntheticSecrets)
+        #expect(try database.dbPool.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM settings") } == 0)
+    }
+
     private var syntheticSecrets: [String: String] {
         ["remote_api_key": "synthetic-remote-secret", "assemblyai_api_key": "synthetic-assembly-secret",
          "deepgram_api_key": "synthetic-deepgram-secret", "llm_api_key": "synthetic-llm-secret",

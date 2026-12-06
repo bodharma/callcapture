@@ -13,6 +13,7 @@ protocol SettingsBackend: Sendable {
     /// A non-empty value replaces the secret; an empty one removes it, as clearing
     /// the SwiftUI key field does.
     func setSecret(_ key: SecretKey, value: String) async throws
+    func unlockCredentials() async throws -> SettingsDTO
     /// Calls OpenRouter with the stored key; never returns the key or its label.
     func testOpenRouterKey() async throws -> KeyTestResult
     func catalog() async -> CatalogState

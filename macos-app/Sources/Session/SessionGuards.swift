@@ -22,6 +22,15 @@ struct AppActivity: Equatable, Sendable {
     var processingStage: String?
 }
 
+enum CredentialUnlockPolicy {
+    static func problem(activity: AppActivity, assistantActive: Bool) -> String? {
+        if activity.state == .recording || activity.state == .transcribing || activity.transition != nil || activity.playbackBlocked || assistantActive {
+            return "Finish the current recording, processing or assistant session before unlocking saved keys."
+        }
+        return nil
+    }
+}
+
 /// Why a session can't be deleted right now. Decided from what the app is doing, not from
 /// the stored status alone, so a row left `transcribing` or `recording` by a quit or a
 /// failed start can always be deleted.

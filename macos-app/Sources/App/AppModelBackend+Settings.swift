@@ -38,6 +38,23 @@ extension AppModelBackend {
         await MainActor.run { model.settingsManager.setSecret(key, to: value) }
     }
 
+    func unlockCredentials() async throws -> SettingsDTO {
+        let model = try requireModel()
+        let downloads = modelDownloads.statuses()
+        return try await MainActor.run {
+            if let problem = CredentialUnlockPolicy.problem(activity: model.activity, assistantActive: model.assistant.active) {
+                throw BackendError.busy(problem)
+            }
+            do {
+                try model.settingsManager.unlockCredentials()
+                for account in ["assistant_speech_token", "assistant_llm_token"] where KeychainHelper.lockedAccounts.contains(account) {
+                    _ = try KeychainHelper.unlock(for: account)
+                }
+            } catch is CancellationError { }
+            return Self.snapshot(model, downloads: downloads)
+        }
+    }
+
     func testOpenRouterKey() async throws -> KeyTestResult {
         let model = try requireModel()
         let key = await MainActor.run { model.settingsManager.openRouterApiKey }

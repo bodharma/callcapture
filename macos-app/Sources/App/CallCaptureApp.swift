@@ -121,6 +121,7 @@ final class AppModel {
     private var audioDeviceListeners: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
 
     let captureManager = AudioCaptureManager()
+    @ObservationIgnored @MainActor lazy var assistant = AssistantController()
     let sessionManager: SessionManager
     let settingsManager: SettingsManager
     let pythonBridge = PythonBridge()
@@ -297,7 +298,7 @@ final class AppModel {
         let server = localServer
         Task { await server.stop() }
         // AppDelegate dispatches termination and signal handlers on the main queue.
-        MainActor.assumeIsolated { liveMeeting.cancel() }
+        MainActor.assumeIsolated { liveMeeting.cancel(); assistant.stop() }
     }
 
     /// Processes a session in the background, the way auto-process after Stop does:
@@ -591,6 +592,7 @@ final class AppModel {
 
     /// Call through `beginRecordingTransition(.stopping)` (see `AppModel+Recording`).
     @MainActor func stopRecording() async {
+        assistant.recordingChanged(nil)
         do {
             try await captureManager.stopCapture()
             // Stays blocked if stopping failed: the tap may still be running.

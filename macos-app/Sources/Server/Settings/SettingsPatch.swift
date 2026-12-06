@@ -63,10 +63,10 @@ extension SettingsManager {
 
     func hasSecret(_ key: SecretKey) -> Bool {
         switch key {
-        case .openrouter: !openRouterApiKey.isEmpty
-        case .assemblyai: !assemblyAIApiKey.isEmpty
-        case .deepgram: !deepgramApiKey.isEmpty
-        case .remote: !remoteApiKey.isEmpty
+        case .openrouter: !openRouterApiKey.isEmpty || credentialIsLocked("openrouter_api_key")
+        case .assemblyai: !assemblyAIApiKey.isEmpty || credentialIsLocked("assemblyai_api_key")
+        case .deepgram: !deepgramApiKey.isEmpty || credentialIsLocked("deepgram_api_key")
+        case .remote: !remoteApiKey.isEmpty || credentialIsLocked("remote_api_key")
         }
     }
 

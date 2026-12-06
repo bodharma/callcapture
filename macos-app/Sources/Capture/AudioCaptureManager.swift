@@ -25,6 +25,9 @@ final class AudioCaptureManager {
     private var fileWriter: AudioFileWriter?
     /// Assigned before IO starts and cleared after IO stops; the callback only tries admission.
     @ObservationIgnored var liveBuffer: LivePCMBuffer?
+    @ObservationIgnored var nativeBuffer: AssistantPCMQueue?
+    private var captureMicrophone = false
+    private var nativeFrameOffset: Int64 = 0
     @ObservationIgnored private(set) var liveFrameOffset: Int = 0
 
 
@@ -66,10 +69,12 @@ final class AudioCaptureManager {
     ///   - micDeviceUID: UID of a microphone to mix into the recording, or
     ///     `nil` to capture system output only.
     /// - Throws: `CaptureError` if tap or device creation fails.
-    func startCapture(
-        outputPath: URL,
+    @MainActor func startCapture(
+        outputPath: URL?,
         outputDeviceUID: String? = nil,
-        micDeviceUID: String? = nil
+        micDeviceUID: String? = nil,
+        excludeOwnProcess: Bool = false,
+        remoteProcessID: Int32? = nil
     ) async throws {
         guard !isRecording else { throw CaptureError.alreadyRecording }
 
@@ -81,9 +86,14 @@ final class AudioCaptureManager {
         // Empty exclude-list captures everything. `deviceUID` restricts the
         // tap to a specific output device (nil = system default).
         let tapUUID = UUID()
-        let tapDescription = CATapDescription(
-            stereoGlobalTapButExcludeProcesses: []
-        )
+        let tapDescription: CATapDescription
+        if let remoteProcessID {
+            guard remoteProcessID != getpid() else { throw CaptureError.tapCreationFailed(status: -50) }
+            tapDescription = CATapDescription(stereoMixdownOfProcesses: [try Self.processObject(for: remoteProcessID)])
+        } else {
+            let excluded = excludeOwnProcess ? [try Self.processObject(for: getpid())] : []
+            tapDescription = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+        }
         tapDescription.name = "CallCapture-SystemTap"
         tapDescription.uuid = tapUUID
         if let outputDeviceUID {
@@ -153,11 +163,7 @@ final class AudioCaptureManager {
             throw CaptureError.tapCreationFailed(status: -3)
         }
 
-        Self.logger.info("startCapture: creating file writer at \(outputPath.path)")
-        let writer = try AudioFileWriter(
-            outputPath: outputPath,
-            format: outputFormat
-        )
+        let writer = try outputPath.map { try AudioFileWriter(outputPath: $0, format: outputFormat) }
 
         self.mixFormat = mixFormat
         self.targetFormat = outputFormat
@@ -165,13 +171,15 @@ final class AudioCaptureManager {
         self.fileWriter = writer
         self.bufferCount = 0
         self.liveFrameOffset = 0
+        self.nativeFrameOffset = 0
+        self.captureMicrophone = micDeviceUID != nil
 
         // Record the tap channel count so the IO proc can split mic vs system.
         self.systemTapChannels = Self.tapChannelCount(tapID: self.tapID)
 
         // When a mic is mixed in, also write separate mic/system stems for
         // later diarization. Named alongside the mixed file.
-        if micDeviceUID != nil {
+        if micDeviceUID != nil, let outputPath {
             let dir = outputPath.deletingLastPathComponent()
             let stem = outputPath.deletingPathExtension().lastPathComponent  // "<id>"
             let micURL = dir.appendingPathComponent("\(stem)_mic.wav")
@@ -195,12 +203,13 @@ final class AudioCaptureManager {
         var procID: AudioDeviceIOProcID?
         let createStatus = AudioDeviceCreateIOProcID(
             aggregateDevice,
-            { _, _, inInputData, _, _, _, inClientData -> OSStatus in
+            { _, _, inInputData, inInputTime, _, _, inClientData -> OSStatus in
                 guard let inClientData else { return noErr }
                 let manager = Unmanaged<AudioCaptureManager>
                     .fromOpaque(inClientData)
                     .takeUnretainedValue()
-                return manager.handleIO(inInputData)
+                let timestamp = inInputTime.pointee.mHostTime
+                return manager.handleIO(inInputData, timestamp: timestamp == 0 ? ProcessInfo.processInfo.systemUptime : AVAudioTime.seconds(forHostTime: timestamp))
             },
             selfPtr,
             &procID
@@ -241,14 +250,14 @@ final class AudioCaptureManager {
         }
 
         self.isRecording = true
-        Self.logger.info("Capture started, writing to \(outputPath.path)")
+        Self.logger.info("Capture started (recording=\(outputPath != nil))")
     }
 
     /// Stops the current recording and finalizes the WAV file.
     ///
     /// - Throws: `CaptureError.notRecording` if no recording is active,
     ///   or `CaptureError.finalizationFailed` if the file cannot be closed.
-    func stopCapture() async throws {
+    @MainActor func stopCapture() async throws {
         guard isRecording else { throw CaptureError.notRecording }
 
         stopIOProc()
@@ -310,6 +319,27 @@ final class AudioCaptureManager {
         destroyAggregateDevice()
         destroyTap()
         isRecording = false
+    }
+
+    /// Failed initialization can own a tap before `isRecording` becomes true.
+    func discardFailedCapture() {
+        stopIOProc()
+        try? fileWriter?.finalize(); try? micWriter?.finalize(); try? systemWriter?.finalize()
+        fileWriter = nil; micWriter = nil; systemWriter = nil
+        converter = nil; micConverter = nil; systemConverter = nil
+        destroyAggregateDevice(); destroyTap(); isRecording = false
+    }
+
+    private static func processObject(for pid: pid_t) throws -> AudioObjectID {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var pid = pid
+        var object = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+            UInt32(MemoryLayout<pid_t>.size), &pid, &size, &object)
+        guard status == noErr, object != kAudioObjectUnknown else { throw CaptureError.tapCreationFailed(status: status == noErr ? -50 : status) }
+        return object
     }
 
     // MARK: - Private Helpers
@@ -387,12 +417,11 @@ final class AudioCaptureManager {
     /// them are summed/averaged into a single mono buffer (the mix), then
     /// converted to the 16 kHz target format and written. Runs on a real-time
     /// audio thread.
-    private func handleIO(_ inInputData: UnsafePointer<AudioBufferList>) -> OSStatus {
+    private func handleIO(_ inInputData: UnsafePointer<AudioBufferList>, timestamp: Double) -> OSStatus {
         guard
             let mixFormat,
             let targetFormat,
-            let converter,
-            let writer = fileWriter
+            let converter
         else { return noErr }
 
         let abl = UnsafeMutableAudioBufferListPointer(
@@ -405,6 +434,7 @@ final class AudioCaptureManager {
         guard firstChannels > 0, first.mDataByteSize > 0 else { return noErr }
         let frameCount = Int(first.mDataByteSize) / (MemoryLayout<Float>.size * firstChannels)
         guard frameCount > 0 else { return noErr }
+        defer { nativeFrameOffset += Int64(frameCount) }
 
         bufferCount += 1
         if bufferCount == 1 {
@@ -416,11 +446,21 @@ final class AudioCaptureManager {
         // Full mix (all buffers) -> main writer (unchanged behavior).
         let liveStart = Double(liveFrameOffset) / Self.targetSampleRate
         var convertedFrames = 0
-        if let mix = downmix(abl, indices: 0..<abl.count, frameCount: frameCount, format: mixFormat) {
+        if let writer = fileWriter, let mix = downmix(abl, indices: 0..<abl.count, frameCount: frameCount, format: mixFormat) {
             convertedFrames = handleAudioBuffer(mix, converter: converter, outputFormat: targetFormat,
                 writer: writer, liveSource: micWriter == nil ? .system : nil, liveStart: liveStart)
         }
         defer { liveFrameOffset += convertedFrames }
+
+        if let nativeBuffer {
+            let split = captureMicrophone ? Self.systemBufferSplit(channelCounts: abl.map { Int($0.mNumberChannels) }, systemChannels: systemTapChannels) : 0
+            for (indices, source) in [(0..<split, AssistantAudioSource.microphone), (split..<abl.count, .remote)] where !indices.isEmpty {
+                if let pcm = downmix(abl, indices: indices, frameCount: frameCount, format: mixFormat), let channel = pcm.floatChannelData?[0] {
+                    _ = nativeBuffer.offer(AssistantAudioFrame(samples: Array(UnsafeBufferPointer(start: channel, count: Int(pcm.frameLength))),
+                        sampleRate: mixFormat.sampleRate, channels: 1, source: source, timestamp: timestamp, sampleOffset: nativeFrameOffset))
+                }
+            }
+        }
 
         // Separate stems (only when mic writers were created).
         if let micWriter, let systemWriter,

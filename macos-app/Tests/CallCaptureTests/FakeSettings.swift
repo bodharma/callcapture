@@ -18,6 +18,7 @@ final class FakeSettings: @unchecked Sendable {
     private var picks: [FolderSetting] = []
     private var keyTest = KeyTestResult(ok: true, message: "The key works.")
     private var keyTests = 0
+    private var unlockRequests = 0
     private var downloadStarts: [ModelDownloadKind] = []
     let downloads = ModelDownloads()
 
@@ -68,6 +69,14 @@ final class FakeSettings: @unchecked Sendable {
     }
 
     func setSecret(_ key: SecretKey, value: String) { lock.withLock { manager.setSecret(key, to: value) } }
+    func unlockCredentials(isOnline: Bool) throws -> SettingsDTO {
+        try lock.withLock {
+            unlockRequests += 1
+            do { try manager.unlockCredentials() } catch is CancellationError { }
+            return dto(isOnline: isOnline)
+        }
+    }
+    var credentialUnlocks: Int { lock.withLock { unlockRequests } }
 
     func testKey() -> KeyTestResult {
         lock.withLock {

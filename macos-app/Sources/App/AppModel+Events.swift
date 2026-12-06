@@ -35,12 +35,24 @@ extension AppModel {
                 progress: { [weak self] in self?.pythonBridge.progress ?? 0 },
                 sessionID: { sessions.allSessions().first { $0.status == "transcribing" }?.id },
                 post: { hub.post($0) }),
+            ChangeWatcher(read: { liveMeeting.isRunning ? liveMeeting.model.document.sessionID : nil }) { [weak self] id in
+                self?.assistant.recordingChanged(id)
+            },
             LiveEventWatcher(
                 model: { liveMeeting.model },
                 extra: { [weak self] in
                     _ = (liveMeeting.status, liveMeeting.isRunning, self?.liveMicrophoneEnabled)
                 },
-                post: { hub.post($0) }),
+                post: { [weak self] event in
+                    if case .liveTurn(let turn) = event {
+                        // LiveEventWatcher emits synchronously on the main actor with this document still current.
+                        MainActor.assumeIsolated {
+                            guard liveMeeting.isRunning else { return }
+                            self?.assistant.ingestRecorded(turn, sessionID: liveMeeting.model.document.sessionID)
+                        }
+                    }
+                    hub.post(event)
+                }),
         ]
     }
 

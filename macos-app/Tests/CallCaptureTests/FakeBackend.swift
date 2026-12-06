@@ -216,6 +216,12 @@ final class FakeBackend: AppBackend, @unchecked Sendable {
 
     func resetCosts() async throws -> SettingsDTO { settings.resetCosts(isOnline: await isOnline()) }
     func setSecret(_ key: SecretKey, value: String) async throws { settings.setSecret(key, value: value) }
+    func unlockCredentials() async throws -> SettingsDTO {
+        if let problem = CredentialUnlockPolicy.problem(activity: await activity(), assistantActive: false) {
+            throw BackendError.busy(problem)
+        }
+        return try settings.unlockCredentials(isOnline: await isOnline())
+    }
     func testOpenRouterKey() async throws -> KeyTestResult { settings.testKey() }
     func catalog() async -> CatalogState { settings.catalog() }
     func refreshCatalog(force: Bool) async { settings.refresh(force: force) }

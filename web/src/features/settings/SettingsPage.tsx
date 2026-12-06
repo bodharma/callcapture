@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useParams } from "react-router";
 import { errorText } from "../../api/client";
 import { TopBar } from "../../components/TopBar";
 import "../sessions/sessions.css";
-import { useOnline, useSettings } from "./api";
+import { useOnline, useSettings, useUnlockCredentials } from "./api";
 import { AINotesPane } from "./panes/AINotesPane";
 import { CostsPane } from "./panes/CostsPane";
 import { GeneralPane } from "./panes/GeneralPane";
@@ -50,6 +50,7 @@ export function SettingsPaneRoute() {
   const { pane } = useParams();
   const entry = PANES.find((p) => p.slug === pane);
   const settings = useSettings();
+  const unlock = useUnlockCredentials();
   const online = useOnline();
   if (!entry) {
     return (
@@ -68,5 +69,12 @@ export function SettingsPaneRoute() {
     ) : null;
   }
   const { Pane } = entry;
-  return <Pane settings={settings.data} online={online} />;
+  return <>
+    {settings.data.credentialsLocked && <div className="notice" role="status">
+      <p>Saved API keys are locked. Local providers work without unlocking them.</p>
+      <button type="button" className="btn btn--small" disabled={unlock.isPending} onClick={() => unlock.mutate()}>Unlock saved keys</button>
+      {unlock.error && <p role="alert">{errorText(unlock.error)}</p>}
+    </div>}
+    <Pane settings={settings.data} online={online} />
+  </>;
 }

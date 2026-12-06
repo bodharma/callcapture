@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "checked_at": "2026-12-05",
+  "scope": "Upstream model-card metadata plus explicitly identified local checks. Runtime flags cover only the documented synthetic scenarios, not general quality or deployment clearance. Recheck the exact downloaded revision, tokenizer, conversion and adapter before distribution.",
+  "models": [
+    {
+      "id": "mlx-community/Josiefied-Qwen3-4B-Instruct-2507-abliterated-v1-4bit",
+      "revision": "745df8d0931287ee485719ebb102bc6ab834f017",
+      "purpose": "local-conversation-language-model",
+      "quantization": {"bits": 4, "group_size": 64, "mode": "affine"},
+      "weights_license_metadata": null,
+      "license_notes": "The conversion and derivative cards omit a licence label. The original Qwen base card declares Apache-2.0; this records the distinction without treating missing derivative metadata as a runtime prohibition.",
+      "source_model": {
+        "id": "Goekdeniz-Guelmez/Josiefied-Qwen3-4B-Instruct-2507-abliterated-v1",
+        "revision": "901453b9df8b5d466f25d94e4e3198b4f25084e5"
+      },
+      "base_model": {
+        "id": "Qwen/Qwen3-4B-Instruct-2507",
+        "revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+        "weights_license_metadata": "Apache-2.0"
+      },
+      "runtime": "mlx-lm 0.31.3",
+      "target_languages_tested": {"en": true, "uk": true},
+      "context_window_tested": 4096,
+      "native_streaming_verified_here": true,
+      "cancellation_verified_here": true,
+      "runtime_tested": true,
+      "source": "https://huggingface.co/mlx-community/Josiefied-Qwen3-4B-Instruct-2507-abliterated-v1-4bit"
+    },
+    {
+      "id": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "revision": "5d83992436eae1d760afd27aff78a71d676296fc",
+      "weights_license_metadata": "Apache-2.0",
+      "voice_cloning": true,
+      "target_languages_declared": {"en": true, "uk": false},
+      "native_streaming_verified_here": false,
+      "runtime_tested": false,
+      "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+    },
+    {
+      "id": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+      "revision": "fd4b254389122332181a7c3db7f27e918eec64e3",
+      "weights_license_metadata": "Apache-2.0",
+      "voice_cloning": true,
+      "target_languages_declared": {"en": true, "uk": false},
+      "native_streaming_verified_here": false,
+      "runtime_tested": false,
+      "source": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+    },
+    {
+      "id": "k2-fsa/OmniVoice",
+      "revision": "3fc979d1cd72492cd679c5ac2611e0d7ac047ba1",
+      "code_license": "Apache-2.0",
+      "weights_license_metadata": "CC-BY-NC; version unspecified in the model card",
+      "additional_component_terms": "The audio tokenizer has separate Higgs Audio 2 and Meta Llama community terms; inspect its LICENSE.",
+      "voice_cloning": true,
+      "target_languages_declared": {"en": true, "uk": true},
+      "native_streaming_verified_here": false,
+      "streaming_transport_verified_here": true,
+      "authorized_profile_tested": true,
+      "target_languages_tested": {"uk": true},
+      "output_sample_rate_verified_hz": 24000,
+      "output_channels_verified": 1,
+      "conversation_generation_steps": 8,
+      "runtime_tested": true,
+      "source": "https://huggingface.co/k2-fsa/OmniVoice"
+    },
+    {
+      "id": "ResembleAI/chatterbox-turbo",
+      "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+      "weights_license_metadata": "MIT",
+      "voice_cloning": true,
+      "target_languages_declared": {"en": true, "uk": false},
+      "native_streaming_verified_here": false,
+      "runtime_tested": false,
+      "source": "https://huggingface.co/ResembleAI/chatterbox-turbo"
+    },
+    {
+      "id": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+      "revision": "29e01c4e8d000f4bcd70751be16fa94bf3d85a18",
+      "weights_license_metadata": "Apache-2.0",
+      "voice_cloning": true,
+      "target_languages_declared": {"en": true, "uk": false},
+      "native_streaming_verified_here": false,
+      "runtime_tested": false,
+      "source": "https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512"
+    },
+    {
+      "id": "openbmb/VoxCPM2",
+      "revision": "7936080b41163874f38610f46f438e2c0757f9fd",
+      "weights_license_metadata": "Apache-2.0",
+      "voice_cloning": true,
+      "target_languages_declared": {"en": true, "uk": false},
+      "upstream_streaming_example": true,
+      "native_streaming_verified_here": false,
+      "runtime_tested": false,
+      "source": "https://huggingface.co/openbmb/VoxCPM2"
+    }
+  ]
+}

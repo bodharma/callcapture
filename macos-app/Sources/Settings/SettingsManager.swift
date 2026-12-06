@@ -147,6 +147,29 @@ final class SettingsManager {
 
     // MARK: - Private Helpers
 
+    var credentialsLocked: Bool { !credentialStore.lockedAccounts.isEmpty }
+
+    /// Only the explicit Unlock action may request Keychain authentication.
+    func unlockCredentials() throws {
+        let locked = credentialStore.lockedAccounts
+        let wasLoading = isLoading
+        isLoading = true
+        defer { isLoading = wasLoading }
+        for (account, path) in [
+            ("remote_api_key", \SettingsManager.remoteApiKey),
+            ("assemblyai_api_key", \SettingsManager.assemblyAIApiKey),
+            ("deepgram_api_key", \SettingsManager.deepgramApiKey),
+            ("llm_api_key", \SettingsManager.llmApiKey),
+            ("openrouter_api_key", \SettingsManager.openRouterApiKey),
+        ] {
+            guard locked.contains(account) else { continue }
+            let value = try credentialStore.unlock(for: account)
+            if !value.isEmpty { self[keyPath: path] = value }
+        }
+    }
+
+    func credentialIsLocked(_ account: String) -> Bool { credentialStore.lockedAccounts.contains(account) }
+
     private static var defaultOutputDirectory: String {
         let appSupport = FileManager.default.urls(
             for: .applicationSupportDirectory,

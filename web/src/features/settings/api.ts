@@ -51,6 +51,14 @@ export function useResetCosts() {
   });
 }
 
+export function useUnlockCredentials() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiSend<SettingsDTO>("POST", "/api/settings/secrets/unlock"),
+    onSuccess: (settings) => client.setQueryData(settingsKeys.settings, settings),
+  });
+}
+
 const secretPath = (key: SecretKey): string => `/api/settings/secrets/${key}`;
 
 /**

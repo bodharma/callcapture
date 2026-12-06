@@ -37,6 +37,7 @@ export interface SettingsDTO {
     llmFallbackPer1M: number;
   };
   secrets: Record<SecretKey, { set: boolean }>;
+  credentialsLocked?: boolean;
   /** The app's wording for controls that are off while offline. */
   offlineReasons: { refreshCatalog: string; testKey: string; download: string };
 }

@@ -42,6 +42,7 @@ func makeRouter(
     addEventsRoute(to: router, backend: backend, heartbeat: eventHeartbeat)
     addRecordingRoutes(to: router, backend: backend)
     addLiveRoutes(to: router, backend: backend)
+    addAssistantRoutes(to: router, backend: backend)
     addStaticRoutes(to: router, webDirectory: webDirectory)
     return router
 }
